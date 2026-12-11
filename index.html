@@ -298,50 +298,6 @@
       box-shadow: 0 6px 12px -2px rgba(6, 78, 59, 0.4);
     }
 
-    /* Testing Credentials Box */
-    .demo-hint-box {
-      margin-top: 20px;
-      background: #f0fdf4;
-      border: 1px dashed #6ee7b7;
-      border-radius: var(--radius-sm);
-      padding: 14px;
-    }
-
-    .demo-hint-header {
-      font-size: 11.5px;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: #065f46;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .hint-quick-btn {
-      background: #a7f3d0;
-      border: none;
-      padding: 4px 10px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #064e3b;
-      cursor: pointer;
-    }
-
-    .hint-quick-btn:hover {
-      background: #6ee7b7;
-    }
-
-    .demo-hint-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-      font-size: 12px;
-      font-family: var(--font-mono);
-      color: #1e293b;
-    }
-
     .error-alert {
       display: none;
       background: #fee2e2;
@@ -1632,18 +1588,6 @@
             </a>
           </p>
         </form>
-
-        <!-- Testing Credentials Helper Box -->
-        <div class="demo-hint-box" id="demo-hint-box-container">
-          <div class="demo-hint-header">
-            <span>Demo Testing Accounts:</span>
-            <button type="button" class="hint-quick-btn" onclick="quickFillCredentials()">Quick Fill</button>
-          </div>
-          <div class="demo-hint-grid" id="demo-hint-display">
-            <div><strong>Role:</strong> Resident (Juan Dela Cruz)</div>
-            <div><strong>Email:</strong> resident@email.com | <strong>Password:</strong> password123</div>
-          </div>
-        </div>
       </div>
     </div>
   </main>
@@ -3384,7 +3328,6 @@
       const signupForm = document.getElementById('signup-form');
       const errorAlert = document.getElementById('login-error-alert');
       const successAlert = document.getElementById('login-success-alert');
-      const demoHintBox = document.getElementById('demo-hint-box-container');
       const portalSubText = document.getElementById('portal-sub-text');
       const labelIdentifier = document.getElementById('label-identifier');
       const inputIdentifier = document.getElementById('input-identifier');
@@ -3402,52 +3345,27 @@
         tabResidentSignIn.classList.add('active');
         loginForm.style.display = 'block';
         signupForm.style.display = 'none';
-        demoHintBox.style.display = 'block';
         toggleLink.style.display = 'block';
 
         labelIdentifier.textContent = 'Resident Email Address';
         inputIdentifier.value = 'resident@email.com';
         inputPassword.value = 'password123';
         portalSubText.textContent = 'Citizen Online Portal • Request Certificates & Track Status';
-
-        document.getElementById('demo-hint-display').innerHTML = `
-          <div><strong>Role:</strong> Resident (Juan Dela Cruz)</div>
-          <div><strong>Email:</strong> resident@email.com | <strong>Password:</strong> password123</div>
-        `;
       } else if (mode === 'signup-resident') {
         tabResidentSignUp.classList.add('active');
         loginForm.style.display = 'none';
         signupForm.style.display = 'block';
-        demoHintBox.style.display = 'none';
         portalSubText.textContent = 'Register New Citizen Account • Sitio Matabang, Abra de Ilog';
       } else if (mode === 'signin-admin') {
         tabAdminSignIn.classList.add('active');
         loginForm.style.display = 'block';
         signupForm.style.display = 'none';
-        demoHintBox.style.display = 'block';
         toggleLink.style.display = 'none';
 
         labelIdentifier.textContent = 'Administrator Username or Email';
         inputIdentifier.value = 'admin';
         inputPassword.value = 'AdminPass123!';
         portalSubText.textContent = 'Barangay Office Desk • Administrative Approvals & Management';
-
-        document.getElementById('demo-hint-display').innerHTML = `
-          <div><strong>Role:</strong> Barangay Administrator</div>
-          <div><strong>Username:</strong> admin | <strong>Password:</strong> AdminPass123!</div>
-        `;
-      }
-    }
-
-    function quickFillCredentials() {
-      const inputIdentifier = document.getElementById('input-identifier');
-      const inputPassword = document.getElementById('input-password');
-      if (currentAuthMode === 'signin-resident') {
-        inputIdentifier.value = 'resident@email.com';
-        inputPassword.value = 'password123';
-      } else if (currentAuthMode === 'signin-admin') {
-        inputIdentifier.value = 'admin';
-        inputPassword.value = 'AdminPass123!';
       }
     }
 
