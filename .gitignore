@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+config.local.php
+php-mysql-deployment/config.local.php
+

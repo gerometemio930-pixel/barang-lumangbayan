@@ -1588,6 +1588,46 @@
             </a>
           </p>
         </form>
+
+        <!-- 3. FIRST-RUN INITIAL ADMIN SETUP FORM (Shown ONLY when MySQL has 0 admin accounts) -->
+        <form id="setup-admin-form" style="display: none;" onsubmit="handleAdminSetupSubmit(event)">
+          <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:#065f46;">
+            <strong>Initial Database Setup:</strong> No Barangay Administrator account exists in MySQL yet. Create your Administrator account below (saved securely with bcrypt hashing).
+          </div>
+          <div class="form-group">
+            <label class="form-label">Administrator Full Name *</label>
+            <input type="text" id="setup-admin-fullname" class="form-input" value="Barangay Administrator" required>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Admin Username *</label>
+              <input type="text" id="setup-admin-username" class="form-input" value="admin" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Admin Email Address *</label>
+              <input type="email" id="setup-admin-email" class="form-input" placeholder="admin@lumangbayan.gov.ph" required>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Create Password *</label>
+              <div class="password-input-wrapper">
+                <input type="password" id="setup-admin-password" class="form-input" placeholder="Min. 6 characters" minlength="6" required>
+                <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibility('setup-admin-password', this)" title="Show/Hide Password">👁️</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirm Password *</label>
+              <div class="password-input-wrapper">
+                <input type="password" id="setup-admin-confirmpassword" class="form-input" placeholder="Re-type password" minlength="6" required>
+                <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibility('setup-admin-confirmpassword', this)" title="Show/Hide Password">👁️</button>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">
+            <span>Create Administrator Account</span> ➔
+          </button>
+        </form>
       </div>
     </div>
   </main>
@@ -2893,6 +2933,8 @@
 
     // Runtime State
     let isBackendAvailable = false;
+    let backendMode = 'none'; // 'node' | 'php' | 'none'
+    let needsPhpAdminSetup = false;
     let inMemoryAuthToken = null;
     let currentAuthMode = 'signin-resident';
     let currentUserSession = null;
@@ -3023,6 +3065,8 @@
 
     async function apiFetch(path, options = {}) {
       const token = getAuthToken();
+      let targetUrl = path;
+      let method = (options.method || 'GET').toUpperCase();
       const headers = {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -3031,8 +3075,17 @@
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      const res = await fetch(path, {
+      if (backendMode === 'php') {
+        const cleanRoute = path.replace(/^\/api/, '');
+        targetUrl = `api.php?route=${encodeURIComponent(cleanRoute)}`;
+        if (method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+          headers['X-HTTP-Method-Override'] = method;
+          method = 'POST';
+        }
+      }
+      const res = await fetch(targetUrl, {
         ...options,
+        method,
         credentials: 'same-origin',
         headers
       });
@@ -3237,15 +3290,39 @@
     // 5. STARTUP & SESSION INITIALIZATION
     // -------------------------------------------------------------------------
     async function initData() {
+      backendMode = 'none';
+      isBackendAvailable = false;
+
       try {
         const ping = await fetch('/api/services', { cache: 'no-store', credentials: 'same-origin' });
         const ct = ping.headers.get('content-type') || '';
-        isBackendAvailable = ping.ok && ct.includes('application/json');
-      } catch {
-        isBackendAvailable = false;
+        if (ping.ok && ct.includes('application/json')) {
+          backendMode = 'node';
+          isBackendAvailable = true;
+        }
+      } catch {}
+
+      if (!isBackendAvailable) {
+        try {
+          const phpPing = await fetch('api.php?route=/services', { cache: 'no-store', credentials: 'same-origin' });
+          const phpCt = phpPing.headers.get('content-type') || '';
+          if (phpPing.ok && phpCt.includes('application/json')) {
+            backendMode = 'php';
+            isBackendAvailable = true;
+          }
+        } catch {}
       }
 
       if (isBackendAvailable) {
+        if (backendMode === 'php') {
+          try {
+            const adminStat = await apiFetch('/api/auth/admin-status');
+            needsPhpAdminSetup = !!(adminStat && adminStat.needsAdminSetup);
+          } catch {
+            needsPhpAdminSetup = false;
+          }
+        }
+
         try {
           const me = await apiFetch('/api/auth/me');
           if (me && me.user) {
@@ -3326,6 +3403,7 @@
 
       const loginForm = document.getElementById('login-form');
       const signupForm = document.getElementById('signup-form');
+      const setupAdminForm = document.getElementById('setup-admin-form');
       const errorAlert = document.getElementById('login-error-alert');
       const successAlert = document.getElementById('login-success-alert');
       const portalSubText = document.getElementById('portal-sub-text');
@@ -3336,6 +3414,7 @@
 
       errorAlert.style.display = 'none';
       successAlert.style.display = 'none';
+      if (setupAdminForm) setupAdminForm.style.display = 'none';
 
       tabResidentSignIn.classList.remove('active');
       tabResidentSignUp.classList.remove('active');
@@ -3348,8 +3427,8 @@
         toggleLink.style.display = 'block';
 
         labelIdentifier.textContent = 'Resident Email Address';
-        inputIdentifier.value = 'resident@email.com';
-        inputPassword.value = 'password123';
+        inputIdentifier.value = backendMode === 'php' ? '' : 'resident@email.com';
+        inputPassword.value = backendMode === 'php' ? '' : 'password123';
         portalSubText.textContent = 'Citizen Online Portal • Request Certificates & Track Status';
       } else if (mode === 'signup-resident') {
         tabResidentSignUp.classList.add('active');
@@ -3358,14 +3437,60 @@
         portalSubText.textContent = 'Register New Citizen Account • Sitio Matabang, Abra de Ilog';
       } else if (mode === 'signin-admin') {
         tabAdminSignIn.classList.add('active');
-        loginForm.style.display = 'block';
         signupForm.style.display = 'none';
         toggleLink.style.display = 'none';
 
-        labelIdentifier.textContent = 'Administrator Username or Email';
-        inputIdentifier.value = 'admin';
-        inputPassword.value = 'AdminPass123!';
-        portalSubText.textContent = 'Barangay Office Desk • Administrative Approvals & Management';
+        if (backendMode === 'php' && needsPhpAdminSetup && setupAdminForm) {
+          loginForm.style.display = 'none';
+          setupAdminForm.style.display = 'block';
+          portalSubText.textContent = 'First-Time MySQL Setup • Configure Barangay Administrator';
+        } else {
+          loginForm.style.display = 'block';
+          labelIdentifier.textContent = 'Administrator Username or Email';
+          inputIdentifier.value = backendMode === 'php' ? '' : 'admin';
+          inputPassword.value = backendMode === 'php' ? '' : 'AdminPass123!';
+          portalSubText.textContent = 'Barangay Office Desk • Administrative Approvals & Management';
+        }
+      }
+    }
+
+    async function handleAdminSetupSubmit(event) {
+      event.preventDefault();
+      const fullName = document.getElementById('setup-admin-fullname').value.trim();
+      const username = document.getElementById('setup-admin-username').value.trim();
+      const email = document.getElementById('setup-admin-email').value.trim().toLowerCase();
+      const password = document.getElementById('setup-admin-password').value;
+      const confirmPassword = document.getElementById('setup-admin-confirmpassword').value;
+      const errorAlert = document.getElementById('login-error-alert');
+      errorAlert.style.display = 'none';
+
+      if (password.length < 6) {
+        errorAlert.textContent = 'Administrator password must be at least 6 characters long.';
+        errorAlert.style.display = 'block';
+        return;
+      }
+      if (password !== confirmPassword) {
+        errorAlert.textContent = 'Passwords do not match. Please re-type your password.';
+        errorAlert.style.display = 'block';
+        return;
+      }
+
+      try {
+        const res = await apiFetch('/api/auth/setup-admin', {
+          method: 'POST',
+          body: JSON.stringify({ fullName, username, email, password })
+        });
+        needsPhpAdminSetup = false;
+        setAuthToken(res.token);
+        currentUserSession = res.user;
+        document.getElementById('setup-admin-form').reset();
+        await syncFromBackend();
+        showView('view-admin');
+        renderAdminDashboard();
+        showToast('Administrator Configured', `Welcome, ${res.user.fullName}! Your MySQL admin account is now active.`);
+      } catch (err) {
+        errorAlert.textContent = err.message || 'Failed to configure administrator account.';
+        errorAlert.style.display = 'block';
       }
     }
 
